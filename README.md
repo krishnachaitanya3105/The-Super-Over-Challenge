@@ -1,310 +1,295 @@
-# Day 9 – E-commerce Agent (Based on the Agentic Commerce Protocol)
+# Day 10 – Voice Improv Battle
 
-Today you will build a **voice-driven shopping assistant** that follows a very lite version of the [Agentic Commerce Protocol (ACP)](https://www.agenticcommerce.dev/).
-
-The idea is to simulate the key ACP pattern:
-
-- The **user** describes what they want to buy.
-- The **AI agent** interprets that intent.
-- The agent calls a **merchant-like API** (your Python code) to:
-  - Browse a product catalog.
-  - Create an order.
-
-No real payments, authentication, or full spec are required for this day.
+Today you will build a **voice-first improv game show**:
 
 ---
 
-## ACP: Very Short Primer (Conceptual)
+## Game Concept: “Improv Battle”
 
-The Agentic Commerce Protocol (ACP) is an open standard that defines how:
+This is not a quiz or trivia game. It is a **short-form improv performance game**.
 
-- **Buyers and their AI agents** express shopping intent,
-- **Merchants** expose their products and create orders,
-- **Payment providers** process the payment securely,
+Each round (single-player):
 
-using a structured, JSON-based interface and HTTP APIs.
+1. Host sets up an improv scenario  
+   (e.g., “You are a barista who has to tell a customer that their latte is actually a portal to another dimension.”)
+2. You (the player) act it out for a bit.
+3. The host reacts:
+   - Comments on what you did.
+   - Might tease, critique, or praise.
+   - Moves to the next scenario.
 
-Key ideas you should borrow for this task:
+In multi-player (optional advanced goal):
 
-- Keep a **clear separation** between:
-  - Conversation (LLM + voice),
-  - Commerce logic (functions/endpoints that manage catalog and orders).
-- Use **structured objects** for:
-  - Product catalog items,
-  - Orders (what was bought, quantity, price, currency).
-
-You are not implementing the full ACP spec.  
-You are just building a small, ACP-inspired flow in your own code.
+- Host sets the scene.
+- Player 1 starts the improv.
+- Player 2 must continue the story from Player 1’s last line.
+- Host reacts to how well the handoff and continuation worked.
 
 ---
 
-## Primary Goal (Required)
+## Primary Goal (Required) – Single-Player Improv Battle
 
-Build a **voice shopping assistant** with:
+Build a **single-player improv host** where:
 
-1. A small product catalog.
-2. A simple, ACP-inspired “merchant layer” in Python.
-3. A voice flow that lets the user browse and place an order.
-4. Orders persisted on the backend (in memory or JSON file).
+- The user joins from the browser.
+- The AI plays the role of a game show host.
+- The game runs through several improv scenarios.
+- The host reacts in a varied, realistic way.
 
 ### Behaviour Requirements
 
-Your agent should:
+Your system should:
 
-1. Let the user explore the catalog by voice
+1. Let a single user join a game room from the web UI
 
-   Examples (not hard-coded phrases):
+   - Simple join screen:
+     - Text field for “Name” (contestant name).
+     - Button: “Start Improv Battle”.
+   - On click:
+     - Connect to a LiveKit voice agent.
+     - Start the improv with AI host.
 
-   - “Show me all coffee mugs.”
-   - “Do you have any t-shirts under 1000?”
-   - “I’m looking for a black hoodie.”
-   - "Does this coffee mug come in blue?"
+2. Use a strong “improv host” persona
 
-   The agent should:
+   In your system prompt, define:
 
-   - Call a Python function to get the catalog or filtered list.
-   - Summarize a few relevant products with name and price.
+   - Role: “You are the host of a TV improv show called ‘Improv Battle’.”
+   - Style:
 
-2. Allow the user to place an order
+     - High-energy, witty, and clear about rules.
+     - Reactions should be **realistic**:
 
-   Example flow:
+       - Sometimes amused, sometimes unimpressed, sometimes pleasantly surprised.
+       - Not always supportive; light teasing and honest critique are allowed.
+       - Stay respectful and non-abusive.
 
-   - User: “I’ll buy the second hoodie you mentioned, in size M.”
-   - Agent:
-     - Resolves which product this refers to.
-     - Calls a Python function to create an order object.
-     - Confirms the order details back to the user.
+   - Structure:
 
-3. Persist orders in a simple backend structure
+     - Introduce the show and explain the basic rules.
+     - Run N improv rounds (e.g., 3–5).
+     - For each round:
 
-   For the primary goal, it is enough to:
+       - Set a scenario.
+       - Ask the player to improvise.
+       - Once they finish, react and move on.
 
-   - Keep an in-memory list of orders per session, or
-   - Append to a `orders.json` file.
+3. Maintain basic game state in backend
 
-   Each order should at least include:
+   Use a simple state object per session, for example:
 
-   - A generated order ID.
-   - Product ID(s).
-   - Quantity.
-   - Price and currency.
-   - Timestamp.
+   ```python
+   improv_state = {
+       "player_name": None,
+       "current_round": 0,
+       "max_rounds": 3,
+       "rounds": [],  # each: {"scenario": str, "host_reaction": str}
+       "phase": "intro",  # "intro" | "awaiting_improv" | "reacting" | "done"
+   }
+   ```
 
-4. Provide a minimal way to view the last order
+   The backend should:
 
-   Examples:
+   - Set `player_name` from the first answer if not provided explicitly.
+   - Increment `current_round` as each scenario completes.
+   - Move `phase` between `awaiting_improv` and `reacting`.
 
-   - User: “What did I just buy?”
-   - Agent reads back the most recent order summary from the backend.
+4. Generate improv scenarios and listen for player performance
 
-### Data Model Requirements
+   - Prepare a list of scenarios (JSON) or generate them via LLM.
+   - Each scenario should be:
 
-Keep the schema simple but structured. For example:
+     - Clear: who the player is, what’s happening, what the tension is.
+     - A prompt that encourages playing a character or situation.
 
-- Product:
-  - `id`, `name`, `description`, `price`, `currency`, `category`, optional attributes (color, size, etc.).
-- Order:
-  - `id`, `items` (list of product IDs + quantities), `total`, `currency`, `created_at`.
+   Examples of scenarios:
 
-You can store the catalog in a static Python list or a JSON file.
+   - “You are a time-travelling tour guide explaining modern smartphones to someone from the 1800s.”
+   - “You are a restaurant waiter who must calmly tell a customer that their order has escaped the kitchen.”
+   - “You are a customer trying to return an obviously cursed object to a very skeptical shop owner.”
 
-### Minimal Python Scaffolding (Example)
+   Flow per round:
 
-You are free to design your own shapes.  
-The following is only a guiding example of how to organize things:
+   - Host: announces the scenario and clearly tells the player to start improvising.
+   - Player: responds in character.
+   - When the player stops, or indicates they are done (e.g., pauses and says “Okay” or “End scene”), the host reacts.
 
-```python
-# example_catalog.py (guidance only)
-PRODUCTS = [
-    {
-        "id": "mug-001",
-        "name": "Stoneware Coffee Mug",
-        "price": 800,
-        "currency": "INR",
-        "category": "mug",
-        "color": "white",
-    },
-    # Add a few more products...
-]
+   You can use simple heuristics for “end of scene”, such as:
 
-ORDERS = []
+   - A specific phrase (“End scene”) or
+   - A maximum time / number of user turns.
 
-def list_products(filters: dict | None = None) -> list[dict]:
-    # Apply naive filtering by category, max_price, color, etc.
-    # Return a list of products.
-    ...
+5. Host reactions that feel varied and realistic
 
-def create_order(line_items: list[dict]) -> dict:
-    # line_items: [{ "product_id": "...", "quantity": 1 }, ...]
-    # Look up products, compute total, create an order dict,
-    # append to ORDERS, and return the order.
-    ...
-```
+   After each scene:
 
-From your LLM tool-calling layer, you should be calling functions like `list_products` and `create_order` instead of handling catalog/order logic inside the prompt.
+   - Host should:
+
+     - Comment on what worked, what was weird, or what was flat.
+     - Mix positive and critical feedback:
+
+       - Sometimes: “That was hilarious, especially the part where…”
+       - Sometimes: “That felt a bit rushed; you could have leaned more into the character.”
+
+   - To encourage this:
+
+     - Add to the prompt that the host should **randomly choose** between more supportive, neutral, or mildly critical tones, while staying constructive and safe.
+
+   Store the reaction text in `improv_state["rounds"]`.
+
+6. Provide a short closing summary
+
+   When `current_round` reaches `max_rounds`:
+
+   - Host should:
+
+     - Summarize what kind of improviser the player seemed to be:
+
+       - Emphasis, for example, on character, absurdity, emotional range, etc.
+
+     - Mention specific moments or scenes that stood out.
+     - Thank the player and close the show.
+
+7. Handle early exit
+
+   - If the user clearly indicates they want to stop (e.g., “stop game”, “end show”), the host should:
+
+     - Confirm and gracefully end the session.
+
+If you implement all of the above, your Day 10 primary goal is complete.
+
+#### Resources 
+- https://docs.livekit.io/agents/build/prompting/
+- https://docs.livekit.io/agents/build/tools/
+- https://docs.livekit.io/agents/build/nodes/#on_user_turn_completed
+- https://docs.livekit.io/agents/build/nodes/#on-exit
+- https://docs.livekit.io/agents/build/nodes/#transcription-node
 
 ---
 
 ## Advanced Goals (Optional)
 
-The advanced goals are about moving from a “lite” ACP-inspired flow toward something closer to a real ACP-style integration.
-
-You can pick any subset of these goals.
+These goals introduce multi-player improv stages and richer mechanics. You can pick any subset.
 
 ---
 
-### Advanced Goal 1: ACP-Style Merch API + UI “Click to Buy”
+### Advanced Goal 1 – Two-Player Relay Improv (Single Room)
 
-Implement a more structured “merchant API” and a simple UI product list where the user can click to buy.
+Add a **multi-player mode** where two players join the same room and participate in a staged improv relay.
 
-Requirements:
+Target behaviour:
 
-1. Expose HTTP endpoints (or equivalent function router) on the backend inspired by ACP ideas:
+- Two players join a room with a shared code.
+- The host:
 
-   - `GET /acp/catalog` – returns products as JSON.
-   - `POST /acp/orders` – accepts an order payload and returns an order object.
+  - Introduces both players.
+  - Explains the rules:
 
-2. In React:
+    - Host sets the scene.
+    - Player 1 starts the improv.
+    - Player 2 must pick up exactly where Player 1 left off and continue.
+    - Host reacts after each handoff and at the end of the scene.
 
-   - Render the product catalog in a list/grid using the backend endpoint.
-   - Add a simple “Buy” or “Add to cart” button for each product.
-   - When the user clicks “Buy”, send a request that creates an order via the ACP-style endpoint.
+- Reactions:
 
-3. Keep the voice assistant integrated:
+  - Host responds to how smooth or awkward the transition was.
+  - Host is allowed to be mildly critical, surprised, or amused – not always supportive.
 
-   - The user can still place orders by voice.
-   - The UI buttons are an alternative path, not a replacement.
+Implementation hints:
 
-You do not need payment forms or real checkout. Confirming the order in your UI and logs is enough.
+1. **Room joining**
 
----
+   - Add a “Room Code” join flow in React:
 
-### Advanced Goal 2: Closer Alignment with ACP Data Shapes
+     - Player enters name and room code.
+     - Both players who enter the same code join the same LiveKit room.
 
-Rather than inventing your own JSON from scratch, move your models a bit closer to ACP-style shapes.
+2. **Player roles and state**
 
-Ideas:
+   In backend, maintain something like:
 
-- Introduce a `line_items` list in orders:
+   ```python
+   improv_state = {
+       "players": {},  # identity -> {"name": str, "role": "P1"/"P2"}
+       "turn_order": [],  # list of identities in order: [P1_identity, P2_identity]
+       "current_round": 0,
+       "phase": "intro",  # "intro" | "P1_improv" | "P2_improv" | "host_react" | "done"
+       "current_scenario": None,
+       "rounds": []
+   }
+   ```
 
-  - Each with `product_id`, `quantity`, `unit_amount`, `currency`.
+   - Assign the first connected player as `P1`, the second as `P2`.
+   - `phase` transitions:
 
-- Include buyer info:
+     - `intro` → `P1_improv` → `P2_improv` → `host_react` → next round or `done`.
 
-  - A simple `buyer` object with name or email.
+3. **Turn-taking and speaker attribution**
 
-- Add an order `status` field:
+   - Use LiveKit’s participant identity to tag ASR text with the player.
+   - Only accept content from the player whose turn it is:
 
-  - Possible values like `PENDING`, `CONFIRMED`, `CANCELLED`.
+     - During `P1_improv`, ignore or gently redirect input from P2.
+     - During `P2_improv`, ignore or redirect input from P1.
 
-You do not need to fully implement the official schemas, but use them as inspiration for naming and structure (e.g., line items, totals, currency fields).
+   - After P1 says a cue like “passing it on” or after a time/turn limit:
 
----
+     - Host explicitly hands the scene to P2:
 
-### Advanced Goal 3: Cart and Multi-Step Flow
+       - “Now Player 2, pick it up from that last line and keep the story going.”
 
-Move from “single-shot order” to a minimal shopping cart.
+4. **Host reactions to transitions**
 
-Examples:
+   - Once P2 completes their part, the host should:
 
-1. Cart operations:
+     - Comment on how well P2 picked up the story from P1.
+     - Highlight:
 
-   - “Add this mug to my cart.”
-   - “Remove the t-shirt from my cart.”
-   - “What’s in my cart right now?”
+       - Continuity: did they respect what P1 established?
+       - Creativity: did they add something interesting?
+       - Awkwardness: if they ignored or contradicted earlier details.
 
-2. Checkout step:
+   - Prompt the LLM to vary tone:
 
-   - After the user says “checkout”, call `create_order` with the cart contents.
-   - Reset the cart after successful order creation.
+     - Sometimes complimentary, sometimes critical, sometimes mixed.
+     - Always respectful and non-abusive.
 
-Backend:
+   Store a short summary of each round (scenario + brief reaction) in `rounds`.
 
-- Maintain a per-session cart structure.
-- Only convert the cart into an order when the user confirms.
+5. **Basic scoreboard (optional within this goal)**
 
----
+   - You can track a simple “improv score” per player per round if you want, but it is not required for this goal.
+   - If you do, consider a small numeric or qualitative scale:
 
-### Advanced Goal 4: Order History and Status Queries
-
-Add a minimal order history/query capability.
-
-Examples:
-
-- “What have I bought from you before?”
-- “Show me the last 3 orders.”
-- “What’s the total I spent today?”
-
-Backend:
-
-- Keep all orders in a JSON file or database-like structure.
-- Implement simple query functions:
-
-  - List all orders.
-  - Filter by date/time.
-  - Compute aggregated totals (e.g., sum of totals for a time range).
-
-The assistant should be able to answer these questions using those functions.
+     - e.g. “Strong continuity”, “Good character work”, etc.
 
 ---
 
-### Advanced Goal 5: Experiment with a Type-Safe ACP Library (Optional)
+### Advanced Goal 2 – Simple Scoreboard UI
 
-If you want to go deeper into ACP itself, you can experiment with an existing ACP library in Python that provides typed models for the protocol.
+Add a minimal scoreboard in the React UI:
 
-For example:
+- Show each player and:
 
-- Use the library’s data classes / models for:
+  - Either a numeric score, or
+  - A few tags like “Bold”, “Story-focused”, “Character-focused”.
 
-  - Product-like entities.
-  - Orders / line items.
+- This can be a simple list component populated from:
 
-- Serialize and log requests/responses in a way that resembles what a real ACP merchant or client might send.
+  - A backend endpoint, or
+  - Data messages from the agent.
 
-This is optional and primarily useful if you are curious about real-world ACP integrations.
+For single-player mode:
 
----
+- You can show per-round comments or strengths instead of “scores”.
 
-## Implementation Notes (Non-binding)
-
-- Backend:
-
-  - Separate:
-
-    - Conversation logic (LLM/tool calls),
-    - Commerce logic (catalog, cart, orders).
-
-  - Start with function calls for the primary goal.
-  - Add HTTP endpoints later for advanced goals.
-
-- Frontend:
-
-  - For the primary goal:
-
-    - Simple transcript area and an optional “Last order summary” panel is enough.
-
-  - For advanced goals:
-
-    - Add a basic product list with “Buy” buttons.
-    - No need to over-design the UI; focus on correctness and flow.
-
-Start simple: get the catalog and voice ordering working end-to-end.
-Then gradually move toward ACP-inspired structure and UI once the basics are solid.
-
-## References
-
-- [Agentic Commerce Protocol](https://www.agenticcommerce.dev/)
-- [Agentic Commerce Protocol GitHub](https://github.com/agentic-commerce-protocol/agentic-commerce-protocol)
-- [OpenAI ACP Docs](https://developers.openai.com/commerce)
-- https://docs.livekit.io/agents/build/tools/
+#### Resources
 - https://docs.livekit.io/home/client/data/text-streams/
 - https://docs.livekit.io/home/client/data/rpc/
-
 -----
 
-- Step 1: You only need the **primary goal** to complete Day 9; the **Advanced Goals** are for going the extra mile.
-- Step 2: **Successfully connect to E-commerce Agent** in your browser, browse product catalog and place order.
-- Step 3: **Record a short video** of your session with the agent and show the order JSON file.
-- Step 4: **Post the video on LinkedIn** with a description of what you did for the task on Day 9. Also, mention that you are building voice agent using the fastest TTS API - Murf Falcon. Mention that you are part of the **“Murf AI Voice Agent Challenge”** and don't forget to tag the official Murf AI handle. Also, use hashtags **#MurfAIVoiceAgentsChallenge** and **#10DaysofAIVoiceAgents**
+- Step 1: You only need the **primary goal** to complete Day 10; the **Advanced Goals** are for going the extra mile.
+- Step 2: **Successfully connect to Improv Voice Agent** in your browser and go through a few scenarios.
+- Step 3: **Record a short video** of your session with the agent(host).
+- Step 4: **Post the video on LinkedIn** with a description of what you did for the task on Day 10. Also, mention that you are building voice agent using the fastest TTS API - Murf Falcon. Mention that you are part of the **“Murf AI Voice Agent Challenge”** and don't forget to tag the official Murf AI handle. Also, use hashtags **#MurfAIVoiceAgentsChallenge** and **#10DaysofAIVoiceAgents**
 
-Once your agent is running and your LinkedIn post is live, you’ve completed Day 9.
+Once your agent is running and your LinkedIn post is live, you’ve completed Day 10.
